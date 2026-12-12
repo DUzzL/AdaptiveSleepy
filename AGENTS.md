@@ -1,12 +1,13 @@
 # AdaptiveSleepy — agent guide
 
-Server-side Fabric mod for Minecraft 26.3. It raises the sleeping requirement during a
+Server-side Fabric mod for Minecraft 26.4. It raises the sleeping requirement during a
 thunderstorm and while players hold a `/veto sleep` vote. It does this by writing the vanilla
 `players_sleeping_percentage` gamerule; vanilla's night skip itself is not patched. Players and admins:
 [`README.md`](README.md).
 
 The sources were rebuilt from the released 2.2.0 jar with a decompiler, because the original
-sources were lost. They were then cleaned and ported to 26.3 (2.3.0). Git history starts there.
+sources were lost. They were then cleaned and ported to 26.3 (2.3.0) and 26.4 (2.4.0). Git history
+starts at 2.3.0.
 
 ## The contract
 
@@ -59,7 +60,7 @@ Smoke: `tools/smoke.sh` + `tools/smoke/datapack/` (a function that sets the game
 
 ## Build and test
 
-JDK 25. Gradle 9.6 and Loom 1.17 come with the wrapper.
+JDK 25. Gradle 9.8 and Loom 1.19 come with the wrapper (Loom 1.19 needs Gradle 9.8+).
 
 ```bash
 ./gradlew build          # compiles, runs the JUnit tests, jar in build/libs/adaptivesleepy-<version>.jar
@@ -109,25 +110,32 @@ Not covered automatically, because it needs a real player. Run `tools/smoke.sh` 
 
    Also read the release changelog for gameplay changes to sleeping, weather and gamerule
    commands. 26.3's only relevant change was `/gamerule` rejecting an unchanged value
-   (MC-174958).
+   (MC-174958). 26.4 split the command tree into a server tree and a client suggestion tree
+   (`SuggestionBox`); every node must now be convertible, or the server fails at start:
+   - `requires(...)` takes only `PermissionProviderCheck` or Fabric's `PermissionPredicates`,
+     never a plain lambda: use `Perms.requireAny` / `Perms.requireThat`;
+   - `suggests(...)` takes only a `CustomSuggestion` (`SuggestLiteralString.suggestLiteral`,
+     `SuggestionProviders.serverOnly`), never a plain lambda;
+   - argument types must be vanilla serializable ones (`StringArgument.word()`, not Brigadier's
+     `StringArgumentType`).
 3. Mixins use `"defaultRequire": 1`, and the `Object.equals` wrap also has `allow = 1`. A
    missing target, or a second `equals` call in `setRule`, therefore fails at server start
    with a mixin error instead of passing silently. `./gradlew build`, then `tools/smoke.sh`.
 
 ## Release and install
 
-1. Bump `mod_version` in `gradle.properties` (semver; 2.3.0 = first 26.3 build).
+1. Bump `mod_version` in `gradle.properties` (semver; 2.3.0 = first 26.3 build, 2.4.0 = first 26.4 build).
 2. `./gradlew build && tools/smoke.sh`.
-3. Copy `build/libs/adaptivesleepy-<version>.jar` to `release/` (kept out of git, like the other
-   projects) and regenerate `release/SHA256SUMS` (`cd release && sha256sum *.jar > SHA256SUMS`).
-   Update the jar name in `../README.md`.
+3. Tag `v<version>` and publish `build/libs/adaptivesleepy-<version>.jar` with a `SHA256SUMS`
+   file as a GitHub release (`gh release create`).
 4. Server: stop it, replace `mods/adaptivesleepy-*.jar`, start it. `config/adaptivesleepy.toml` is
    compatible across 2.x. A config from the pre-TOML era (`adaptivesleepy.json`) is no longer
    migrated; that code was removed in 2.3.0.
 
 ## Git
 
-Local repository: branch `main`, no remote. History starts at the decompiled 2.2.0 → 2.3.0 port.
+Branch `main`, remote <https://github.com/DUzzL/AdaptiveSleepy>. History starts at the decompiled
+2.2.0 → 2.3.0 port.
 
 ## Known open items
 

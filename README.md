@@ -1,6 +1,6 @@
 # AdaptiveSleepy
 
-Server-side Fabric mod for Minecraft 26.3. It changes how many players must sleep to skip
+Server-side Fabric mod for Minecraft 26.4. It changes how many players must sleep to skip
 the night:
 
 - **Thunderstorm.** While the overworld is thundering, the requirement rises to
@@ -19,9 +19,10 @@ value. Clients need nothing.
 
 ## Requirements and install
 
-- Minecraft 26.3, Fabric Loader 0.19.5+, Fabric API, Java 25.
+- Minecraft 26.4, Fabric Loader 0.20.1+, Fabric API, Java 25.
 - Stop the server, put `adaptivesleepy-<version>.jar` in `mods/`, and remove any older
-  `adaptivesleepy-*.jar`. Released jars are in `release/`, which is not in git. Then start
+  `adaptivesleepy-*.jar`. Released jars are on the
+  [GitHub releases page](https://github.com/DUzzL/AdaptiveSleepy/releases). Then start
   the server. The config is created at `config/adaptivesleepy.toml`.
 
 ## Commands

@@ -20,19 +20,19 @@ public final class VetoCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("veto")
-                .requires(source -> AdaptiveSleepy.config().vetoEnabled())
+                .requires(Perms.requireThat(() -> AdaptiveSleepy.config().vetoEnabled()))
                 .then(
                     Commands.literal("sleep")
-                        .requires(source -> Perms.any(source, AdaptiveSleepy.config().permissionVeto(), AdaptiveSleepy.config().permissionVetoList()))
+                        .requires(Perms.requireAny(() -> AdaptiveSleepy.config().permissionVeto(), () -> AdaptiveSleepy.config().permissionVetoList()))
                         .executes(context -> vote(context.getSource()))
                         .then(
                             Commands.literal("cancel")
-                                .requires(source -> Perms.has(source, AdaptiveSleepy.config().permissionVeto()))
+                                .requires(Perms.requireAny(() -> AdaptiveSleepy.config().permissionVeto()))
                                 .executes(context -> cancel(context.getSource()))
                         )
                         .then(
                             Commands.literal("list")
-                                .requires(source -> Perms.has(source, AdaptiveSleepy.config().permissionVetoList()))
+                                .requires(Perms.requireAny(() -> AdaptiveSleepy.config().permissionVetoList()))
                                 .executes(context -> list(context.getSource()))
                         )
                 )

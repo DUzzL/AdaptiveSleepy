@@ -1,7 +1,6 @@
 package xyz.xaprosmp.adaptivesleepy;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -10,7 +9,10 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.ClickEvent.SuggestCommand;
 import net.minecraft.network.chat.HoverEvent.ShowText;
@@ -36,11 +38,12 @@ public final class AdaptiveSleepyCommand {
                 Commands.literal(section)
                     .executes(context -> show(context.getSource(), section))
                     .then(
-                        Commands.argument("setting", StringArgumentType.word())
-                            .suggests((context, builder) -> SharedSuggestionProvider.suggest(ConfigOptions.keysIn(section), builder))
+                        Commands.argument("setting", StringArgument.word())
+                            // Since 26.4 a suggestion provider must be a CustomSuggestion, or sending the command tree fails.
+                            .suggests(SuggestLiteralString.suggestLiteral(ConfigOptions.keysIn(section).toArray(String[]::new)))
                             .then(
-                                Commands.argument("value", StringArgumentType.word())
-                                    .suggests((context, builder) -> suggestValues(section, context, builder))
+                                Commands.argument("value", StringArgument.word())
+                                    .suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestValues(section, context, builder)))
                                     .executes(context -> set(context, section))
                             )
                     )
@@ -49,14 +52,14 @@ public final class AdaptiveSleepyCommand {
 
         dispatcher.register(
             Commands.literal("adaptivesleepy")
-                .requires(source -> Perms.has(source, AdaptiveSleepy.config().permissionConfig()))
+                .requires(Perms.requireAny(() -> AdaptiveSleepy.config().permissionConfig()))
                 .then(config)
         );
     }
 
-    private static CompletableFuture<Suggestions> suggestValues(String section, CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        ConfigOptions.Option option = ConfigOptions.bySectionAndKey(section, StringArgumentType.getString(context, "setting"));
-        return option == null ? builder.buildFuture() : SharedSuggestionProvider.suggest(option.suggestions(), builder);
+    private static CompletableFuture<Suggestions> suggestValues(String section, CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) {
+        ConfigOptions.Option option = ConfigOptions.bySectionAndKey(section, StringArgument.getString(context, "setting"));
+        return option == null ? builder.buildFuture() : SuggestionContext.suggest(option.suggestions(), builder);
     }
 
     private static int show(CommandSourceStack source, @Nullable String section) {
@@ -102,8 +105,8 @@ public final class AdaptiveSleepyCommand {
 
     private static int set(CommandContext<CommandSourceStack> context, String section) {
         CommandSourceStack source = context.getSource();
-        String key = StringArgumentType.getString(context, "setting");
-        String raw = StringArgumentType.getString(context, "value");
+        String key = StringArgument.getString(context, "setting");
+        String raw = StringArgument.getString(context, "value");
         ConfigOptions.Option option = ConfigOptions.bySectionAndKey(section, key);
         if (option == null) {
             Texts.error(source, Texts.text("Unknown " + section + " setting: " + key + " — press Tab to see the available settings."));

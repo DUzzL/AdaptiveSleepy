@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test on a real dedicated server: starts a fresh 26.3 server with the mod
+# Smoke test on a real dedicated server: starts a fresh 26.4 server with the mod
 # (./gradlew runSmoke, world in run-smoke/), drives /gamerule, /weather and a datapack
 # function through the console, and checks the server log after every step.
 # Covers: managed base, thunderstorm raise, the 26.3 "already set" check while raised,
@@ -22,6 +22,8 @@ PORT=${SMOKE_PORT:-25599}
 BOOT_TIMEOUT=${SMOKE_BOOT_TIMEOUT:-600}
 STEP_TIMEOUT=${SMOKE_STEP_TIMEOUT:-30}
 SERVER_PID=
+TAIL_PID=
+CMDS=
 
 # Always take the server down, also on failure and Ctrl+C.
 cleanup() {
@@ -37,7 +39,12 @@ cleanup() {
     wait "$SERVER_PID" 2>/dev/null || true
     SERVER_PID=
 }
-trap cleanup EXIT
+cleanup_input() {
+    [[ -n $TAIL_PID ]] && kill "$TAIL_PID" 2>/dev/null || true
+    [[ -n $CMDS ]] && rm -f "$CMDS"
+    return 0
+}
+trap 'cleanup; cleanup_input' EXIT
 trap 'exit 130' INT TERM
 
 fail() {
@@ -62,18 +69,26 @@ pause-when-empty-seconds=0
 sync-chunk-writes=false
 EOF
 
-FIFO=$(mktemp -u)
-mkfifo "$FIFO"
-./gradlew --console=plain runSmoke < "$FIFO" > "$GRADLE_LOG" 2>&1 &
+# Console input: commands are appended to a file that `tail -f` feeds to the server through a
+# pipe. A named pipe (mkfifo) does not work on Windows/Git Bash, where native java cannot read it.
+CMDS=$(mktemp)
+exec 4< <(exec tail -n +1 -f "$CMDS")
+TAIL_PID=$!
+./gradlew --console=plain runSmoke <&4 > "$GRADLE_LOG" 2>&1 &
 SERVER_PID=$!
-exec 3> "$FIFO"
-rm -f "$FIFO"
+exec 4<&-
+exec 3>> "$CMDS"
 
 waited=0
 until grep -q 'Done (' "$LOG" 2>/dev/null; do
     kill -0 "$SERVER_PID" 2>/dev/null || fail "server exited during boot (see $GRADLE_LOG)"
     (( waited++ < BOOT_TIMEOUT )) || fail "server did not boot within ${BOOT_TIMEOUT}s"
     sleep 1
+done
+# The mod logs this on SERVER_STARTED, which can come a moment after "Done (".
+for _ in $(seq 20); do
+    grep -qF 'Managing players_sleeping_percentage: base 100%, currently 100%' "$LOG" && break
+    sleep 0.5
 done
 grep -qF 'Managing players_sleeping_percentage: base 100%, currently 100%' "$LOG" \
     || fail "mod did not initialize (no 'Managing players_sleeping_percentage' line)"
